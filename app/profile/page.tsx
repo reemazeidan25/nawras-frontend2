@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { BACKEND } from "@/app/lib/config";
+
 
 type NoteStyle = {
   bg: "white" | "sky" | "yellow" | "green";

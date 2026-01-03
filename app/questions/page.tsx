@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { BACKEND } from "@/app/lib/config";
 import {
   Calendar,
   GraduationCap,
@@ -24,7 +25,7 @@ type Msg = {
 // ✅ نخزن فقط session_id (وليس الرسائل)
 const SESSION_ID_KEY = "nawras_session_id";
 
-const BACKEND_URL = "http://127.0.0.1:8000";
+
 
 // شعار "نَوْرَس"
 function NawrasLogoLeft() {
@@ -169,10 +170,10 @@ export default function QuestionsPage() {
         // لو ما في sessionId: نجيب آخر جلسة من الباك-إند (أو كل الرسائل)
         // هنا: نجيب حسب sessionId إذا موجودة، وإذا مش موجودة نجيب كل الرسائل
         const url = sessionId
-          ? `${BACKEND_URL}/api/history_db?user_id=${encodeURIComponent(
+          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
               userId
             )}&session_id=${encodeURIComponent(sessionId)}`
-          : `${BACKEND_URL}/api/history_db?user_id=${encodeURIComponent(
+          : `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
               userId
             )}`;
 
@@ -238,7 +239,7 @@ export default function QuestionsPage() {
     }
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/chat`, {
+      const res = await fetch(`${BACKEND}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -319,10 +320,10 @@ export default function QuestionsPage() {
     try {
       if (userId) {
         const url = sessionId
-          ? `${BACKEND_URL}/api/history_db?user_id=${encodeURIComponent(
+          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
               userId
             )}&session_id=${encodeURIComponent(sessionId)}`
-          : `${BACKEND_URL}/api/history_db?user_id=${encodeURIComponent(userId)}`;
+          : `${BACKEND}/api/history_db?user_id=${encodeURIComponent(userId)}`;
         const res = await fetch(url);
         if (res.ok) {
           const data = await res.json();

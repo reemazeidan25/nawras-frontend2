@@ -2,13 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-const BACKEND =
-  process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  "http://127.0.0.1:8000";
-
-
+import { BACKEND } from "@/app/lib/config";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,10 +12,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  // لو الحساب غير مفعل
+  // verify email
   const [needVerify, setNeedVerify] = useState(false);
   const [code, setCode] = useState("");
   const [info, setInfo] = useState<string | null>(null);
+
+  // reset password
+  const [resetMode, setResetMode] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,11 +28,13 @@ export default function LoginPage() {
     setInfo(null);
     setLoading(true);
 
+    console.log("BACKEND =", BACKEND);
+
     try {
       const res = await fetch(`${BACKEND}/api/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include", // مهم للكوكي
+        credentials: "include",
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
@@ -43,11 +44,20 @@ export default function LoginPage() {
       const body = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        // لو السبب أنه غير verified
-        if (body?.code === "EMAIL_NOT_VERIFIED") {
+        const detail = body?.detail;
+
+        const msg =
+          typeof detail === "string"
+            ? detail
+            : detail?.message
+            ? detail.message
+            : "فشل تسجيل الدخول.";
+
+        if (res.status === 403 && detail?.code === "EMAIL_NOT_VERIFIED") {
           setNeedVerify(true);
+          setResetMode(false);
           setInfo("حسابك غير مُفعّل. أرسلنا/سنرسل كود للتفعيل.");
-          // اطلب إرسال كود
+
           await fetch(`${BACKEND}/api/auth/request_email_code`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -55,13 +65,13 @@ export default function LoginPage() {
             body: JSON.stringify({ email: email.trim().toLowerCase() }),
           }).catch(() => {});
         } else {
-          setErr(body?.detail || "فشل تسجيل الدخول.");
+          setErr(msg);
         }
+
         setLoading(false);
         return;
       }
 
-      // نجاح: الكوكي انحط
       router.push("/questions");
     } catch (e) {
       console.error(e);
@@ -79,18 +89,117 @@ export default function LoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          code: code.trim(),
+        }),
       });
 
       const body = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setErr(body?.detail || "الكود غير صحيح.");
+        const detail = body?.detail;
+        const msg =
+          typeof detail === "string"
+            ? detail
+            : detail?.message
+            ? detail.message
+            : "الكود غير صحيح.";
+        setErr(msg);
         setLoading(false);
         return;
       }
 
       setNeedVerify(false);
       setInfo("تم تفعيل الحساب. سجّلي دخول الآن.");
+    } catch (e) {
+      console.error(e);
+      setErr("تعذر الاتصال بالسيرفر.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendVerify = async () => {
+    setErr(null);
+    setInfo(null);
+    setLoading(true);
+    try {
+      await fetch(`${BACKEND}/api/auth/request_email_code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      setNeedVerify(true);
+      setResetMode(false);
+      setInfo("إذا الحساب موجود وغير مُفعّل، أرسلنا كود التفعيل.");
+    } catch (e) {
+      console.error(e);
+      setErr("تعذر الاتصال بالسيرفر.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestReset = async () => {
+    setErr(null);
+    setInfo(null);
+    setLoading(true);
+    try {
+      await fetch(`${BACKEND}/api/auth/request_password_reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+
+      setResetMode(true);
+      setNeedVerify(false);
+      setInfo("إذا الإيميل موجود، أرسلنا كود لاسترجاع كلمة المرور (تفقدي Logs حالياً).");
+    } catch (e) {
+      console.error(e);
+      setErr("تعذر الاتصال بالسيرفر.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitReset = async () => {
+    setErr(null);
+    setInfo(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`${BACKEND}/api/auth/reset_password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          code: resetCode.trim(),
+          new_password: newPassword,
+        }),
+      });
+
+      const body = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const detail = body?.detail;
+        const msg =
+          typeof detail === "string"
+            ? detail
+            : detail?.message
+            ? detail.message
+            : "فشل تغيير كلمة المرور.";
+        setErr(msg);
+        setLoading(false);
+        return;
+      }
+
+      setResetMode(false);
+      setResetCode("");
+      setNewPassword("");
+      setInfo("تم تغيير كلمة المرور. جرّبي تسجّلي دخول الآن.");
     } catch (e) {
       console.error(e);
       setErr("تعذر الاتصال بالسيرفر.");
@@ -135,6 +244,60 @@ export default function LoginPage() {
           {loading ? "جارٍ الدخول…" : "دخول"}
         </button>
 
+        {/* أدوات تحت زر الدخول */}
+        <div className="mt-3 flex items-center justify-between text-sm">
+          <button
+            type="button"
+            onClick={requestReset}
+            disabled={loading || !email.trim()}
+            className="text-sky-700 hover:underline disabled:opacity-60"
+          >
+            نسيت كلمة المرور؟
+          </button>
+
+          <button
+            type="button"
+            onClick={resendVerify}
+            disabled={loading || !email.trim()}
+            className="text-sky-700 hover:underline disabled:opacity-60"
+          >
+            إعادة إرسال كود التفعيل
+          </button>
+        </div>
+
+        {/* Reset password UI */}
+        {resetMode && (
+          <div className="mt-5 border-t pt-4">
+            <p className="text-sm text-zinc-600 mb-2">استرجاع كلمة المرور:</p>
+
+            <input
+              className="w-full rounded-xl border px-3 py-3 text-lg outline-none focus:border-sky-500 mb-3"
+              placeholder="كود الاسترجاع"
+              inputMode="numeric"
+              value={resetCode}
+              onChange={(e) => setResetCode(e.target.value)}
+            />
+
+            <input
+              type="password"
+              className="w-full rounded-xl border px-3 py-3 text-lg outline-none focus:border-sky-500"
+              placeholder="كلمة مرور جديدة (8+)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+
+            <button
+              type="button"
+              onClick={submitReset}
+              disabled={loading || resetCode.trim().length < 4 || newPassword.length < 8}
+              className="mt-3 w-full border border-sky-200 text-sky-800 py-3 rounded-xl font-semibold hover:bg-sky-50 disabled:opacity-60"
+            >
+              تغيير كلمة المرور
+            </button>
+          </div>
+        )}
+
+        {/* Verify email UI */}
         {needVerify && (
           <div className="mt-5 border-t pt-4">
             <p className="text-sm text-zinc-600 mb-2">أدخل كود التفعيل:</p>
@@ -158,7 +321,9 @@ export default function LoginPage() {
 
         <p className="text-sm text-zinc-600 mt-4">
           لست مسجّل؟{" "}
-          <a href="/start" className="text-sky-700 hover:underline">سجّل الآن</a>
+          <a href="/start" className="text-sky-700 hover:underline">
+            سجّل الآن
+          </a>
         </p>
       </form>
     </main>

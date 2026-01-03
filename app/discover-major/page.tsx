@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { Brain, Loader2, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { BACKEND } from "@/app/lib/config";
+
 
 /* --------- Types --------- */
 
@@ -1002,7 +1004,8 @@ export default function DiscoverMajorPage() {
     const prompt = buildPrompt();
 
     try {
-      const res = await fetch("http://127.0.0.1:8000/api/ask", {
+      const res = await fetch(`${BACKEND}/api/ask`, {
+
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

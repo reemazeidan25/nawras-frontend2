@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
+import { BACKEND } from "@/app/lib/config";
+
 
 /* -------------------- الأنواع والبيانات -------------------- */
 type Grade = "11" | "12" | "";
