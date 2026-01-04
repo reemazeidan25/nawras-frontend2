@@ -81,6 +81,10 @@ export default function LoginPage() {
             JSON.stringify({ name: body?.name || "مستخدم", email: body?.email || email.trim().toLowerCase() })
           );
         }
+           // بعد نجاح login
+if (body?.token) {
+  localStorage.setItem("nawras_token", body.token);
+}
 
         localStorage.setItem("nawras_logged_in", "1");
       } catch {}
