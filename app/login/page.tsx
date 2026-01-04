@@ -52,7 +52,6 @@ export default function LoginPage() {
       if (!res.ok) {
         const detail = body?.detail;
 
-        // special: not verified
         if (res.status === 403 && detail?.code === "EMAIL_NOT_VERIFIED") {
           setErr("حسابك غير مُفعّل. ارجعي لصفحة التسجيل لتفعيل الحساب.");
           setLoading(false);
@@ -69,6 +68,22 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
+
+      // ✅ خزّني user_id عشان questions page تشتغل
+      try {
+        if (body?.user_id) localStorage.setItem("nawras_user_id", String(body.user_id));
+        localStorage.setItem("nawras_account_email", email.trim().toLowerCase());
+
+        // optional: نخزن الاسم لتظهر بالواجهة
+        if (body?.name || body?.email) {
+          localStorage.setItem(
+            "nawras_onboarding",
+            JSON.stringify({ name: body?.name || "مستخدم", email: body?.email || email.trim().toLowerCase() })
+          );
+        }
+
+        localStorage.setItem("nawras_logged_in", "1");
+      } catch {}
 
       router.push("/questions");
     } catch (e) {
@@ -159,26 +174,13 @@ export default function LoginPage() {
   };
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen flex items-center justify-center bg-gradient-to-b from-sky-50 to-white px-4"
-    >
+    <main dir="rtl" className="min-h-screen flex items-center justify-center bg-gradient-to-b from-sky-50 to-white px-4">
       <div className="w-full max-w-md">
         <div className="bg-white border rounded-2xl shadow p-6">
-          <h1 className="text-2xl font-extrabold text-sky-700 mb-3 text-center">
-            تسجيل الدخول
-          </h1>
+          <h1 className="text-2xl font-extrabold text-sky-700 mb-3 text-center">تسجيل الدخول</h1>
 
-          {info && (
-            <div className="mb-3 text-sm bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-800">
-              {info}
-            </div>
-          )}
-          {err && (
-            <div className="mb-3 text-sm bg-rose-50 border border-rose-200 rounded-xl p-3 text-rose-700">
-              {err}
-            </div>
-          )}
+          {info && <div className="mb-3 text-sm bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-800">{info}</div>}
+          {err && <div className="mb-3 text-sm bg-rose-50 border border-rose-200 rounded-xl p-3 text-rose-700">{err}</div>}
 
           <label className="block text-sm text-zinc-600 mb-1">البريد الإلكتروني (Gmail فقط)</label>
           <input
@@ -192,9 +194,7 @@ export default function LoginPage() {
 
           {!resetMode ? (
             <form onSubmit={handleLogin} className="mt-3">
-              <label className="block text-sm text-zinc-600 mb-1 mt-3">
-                كلمة المرور
-              </label>
+              <label className="block text-sm text-zinc-600 mb-1 mt-3">كلمة المرور</label>
               <input
                 type="password"
                 className="w-full rounded-xl border px-3 py-3 text-base outline-none focus:border-sky-500"
@@ -230,9 +230,7 @@ export default function LoginPage() {
             </form>
           ) : (
             <div className="mt-4">
-              <label className="block text-sm text-zinc-600 mb-1">
-                كود الاسترجاع
-              </label>
+              <label className="block text-sm text-zinc-600 mb-1">كود الاسترجاع</label>
               <input
                 className="w-full rounded-xl border px-3 py-3 text-base outline-none focus:border-sky-500"
                 placeholder="123456"
@@ -241,9 +239,7 @@ export default function LoginPage() {
                 onChange={(e) => setResetCode(e.target.value)}
               />
 
-              <label className="block text-sm text-zinc-600 mb-1 mt-3">
-                كلمة مرور جديدة (8+)
-              </label>
+              <label className="block text-sm text-zinc-600 mb-1 mt-3">كلمة مرور جديدة (8+)</label>
               <input
                 type="password"
                 className="w-full rounded-xl border px-3 py-3 text-base outline-none focus:border-sky-500"

@@ -22,10 +22,7 @@ type Msg = {
   ts: number;
 };
 
-// ✅ نخزن فقط session_id (وليس الرسائل)
 const SESSION_ID_KEY = "nawras_session_id";
-
-
 
 // شعار "نَوْرَس"
 function NawrasLogoLeft() {
@@ -68,44 +65,13 @@ function NawrasLogoLeft() {
   );
 }
 
-// 🔹 كروت العمود + روابط
 const mainCards = [
-  {
-    icon: Calendar,
-    label: "اختبارات نورس التحليلية",
-    gradient: "from-blue-400 to-cyan-400",
-    href: "/assessments",
-  },
-  {
-    icon: FileCheck,
-    label: "الجدول الدراسي",
-    gradient: "from-purple-400 to-pink-400",
-    href: "/schedule",
-  },
-  {
-    icon: School,
-    label: "طرق المذاكرة الصحيّة",
-    gradient: "from-green-400 to-emerald-400",
-    href: "/study-tips",
-  },
-  {
-    icon: Brain,
-    label: "طوِّر نفسك مع نَوْرَس",
-    gradient: "from-orange-400 to-yellow-400",
-    href: "/self-growth",
-  },
-  {
-    icon: GraduationCap,
-    label: "اكتشف تخصصك مع نَوْرَس",
-    gradient: "from-red-400 to-pink-400",
-    href: "/discover-major",
-  },
-  {
-    icon: UserCircle,
-    label: "صفحتي الشخصيّة",
-    gradient: "from-indigo-400 to-purple-400",
-    href: "/profile",
-  },
+  { icon: Calendar, label: "اختبارات نورس التحليلية", gradient: "from-blue-400 to-cyan-400", href: "/assessments" },
+  { icon: FileCheck, label: "الجدول الدراسي", gradient: "from-purple-400 to-pink-400", href: "/schedule" },
+  { icon: School, label: "طرق المذاكرة الصحيّة", gradient: "from-green-400 to-emerald-400", href: "/study-tips" },
+  { icon: Brain, label: "طوِّر نفسك مع نَوْرَس", gradient: "from-orange-400 to-yellow-400", href: "/self-growth" },
+  { icon: GraduationCap, label: "اكتشف تخصصك مع نَوْرَس", gradient: "from-red-400 to-pink-400", href: "/discover-major" },
+  { icon: UserCircle, label: "صفحتي الشخصيّة", gradient: "from-indigo-400 to-purple-400", href: "/profile" },
 ];
 
 export default function QuestionsPage() {
@@ -113,7 +79,6 @@ export default function QuestionsPage() {
   const [userEmail, setUserEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
 
-  // ✅ الجلسة الحالية
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   const [q, setQ] = useState("");
@@ -122,10 +87,8 @@ export default function QuestionsPage() {
   const [loading, setLoading] = useState(false);
   const [openHistory, setOpenHistory] = useState(true);
 
-  // 🔹 نخلي الصفحة دائمًا بوضع فاتح، بس نستخدم المتغيّر للستايلات الموجودة
   const [darkMode] = useState(false);
 
-  // رسائل تشجيعية
   const cheers = [
     "📚 شد حيلك… النتيجة بتفرّح!",
     "🌟 أنت بطل — كمل خطوة خطوة.",
@@ -138,7 +101,7 @@ export default function QuestionsPage() {
 
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  // ================ تحميل بيانات المستخدم + sessionId فقط ================
+  // 1) تحميل معلومات بسيطة من localStorage + sessionId
   useEffect(() => {
     try {
       const raw = localStorage.getItem("nawras_onboarding");
@@ -156,28 +119,47 @@ export default function QuestionsPage() {
 
       const storedSession = localStorage.getItem(SESSION_ID_KEY);
       if (storedSession) setSessionId(storedSession);
-    } catch {
-      // تجاهل
-    }
+    } catch {}
   }, []);
 
-  // ================ جلب تاريخ المحادثة من DB (Supabase عبر الباك-إند) ================
+  // 2) ✅ إذا ما في userId: جيبيه من /api/me (لأنه login صار بكوكي)
+  useEffect(() => {
+    if (userId) return;
+
+    const loadMe = async () => {
+      try {
+        const res = await fetch(`${BACKEND}/api/me`, { credentials: "include" });
+        if (!res.ok) return;
+
+        const me = await res.json();
+        if (me?.id_uuid) {
+          const uid = String(me.id_uuid);
+          setUserId(uid);
+          try {
+            localStorage.setItem("nawras_user_id", uid);
+          } catch {}
+        }
+        if (me?.name) setUserName(String(me.name));
+        if (me?.email) setUserEmail(String(me.email));
+      } catch (e) {
+        console.error("me error:", e);
+      }
+    };
+
+    loadMe();
+  }, [userId]);
+
+  // 3) ✅ جلب تاريخ المحادثة من DB (مع credentials)
   useEffect(() => {
     if (!userId) return;
 
     const fetchHistory = async () => {
       try {
-        // لو ما في sessionId: نجيب آخر جلسة من الباك-إند (أو كل الرسائل)
-        // هنا: نجيب حسب sessionId إذا موجودة، وإذا مش موجودة نجيب كل الرسائل
         const url = sessionId
-          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
-              userId
-            )}&session_id=${encodeURIComponent(sessionId)}`
-          : `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
-              userId
-            )}`;
+          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(userId)}&session_id=${encodeURIComponent(sessionId)}`
+          : `${BACKEND}/api/history_db?user_id=${encodeURIComponent(userId)}`;
 
-        const res = await fetch(url);
+        const res = await fetch(url, { credentials: "include" });
         if (!res.ok) {
           const txt = await res.text().catch(() => "");
           console.error("Failed to load history_db", res.status, txt);
@@ -186,7 +168,6 @@ export default function QuestionsPage() {
 
         const data = await res.json();
 
-        // نتوقع data = [{id, role, content, ts, session_id?}, ...]
         const mapped: Msg[] = (data || []).map((x: any) => ({
           id: String(x.id || crypto.randomUUID()),
           role: x.role === "assistant" ? "assistant" : "user",
@@ -197,9 +178,7 @@ export default function QuestionsPage() {
         setHistoryMsgs(mapped);
         setMsgs(mapped);
 
-        // إذا الباك رجّع session_id ولم يكن عندنا، خذيه
-        const maybeSid =
-          (data && data.length > 0 && data[0]?.session_id) || null;
+        const maybeSid = (data && data.length > 0 && data[0]?.session_id) || null;
         if (!sessionId && maybeSid) {
           setSessionId(String(maybeSid));
           localStorage.setItem(SESSION_ID_KEY, String(maybeSid));
@@ -212,15 +191,12 @@ export default function QuestionsPage() {
     fetchHistory();
   }, [userId, sessionId]);
 
-  // سكرول لأسفل عند وصول رسالة جديدة
+  // سكرول لأسفل
   useEffect(() => {
-    listRef.current?.scrollTo({
-      top: listRef.current.scrollHeight,
-      behavior: "smooth",
-    });
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [msgs]);
 
-  // رسائل التشجيع
+  // التشجيع
   useEffect(() => {
     const t = setInterval(() => {
       setCheerIdx((i) => (i + 1) % cheers.length);
@@ -230,7 +206,7 @@ export default function QuestionsPage() {
     return () => clearInterval(t);
   }, []);
 
-  // ✅ الدالة اللي تتكلم مع الباك إند (الإندبوينت العام /api/chat)
+  // ✅ chat (لازم credentials + userId موجود)
   async function askNawras(prompt: string): Promise<string> {
     const user_id = userId || localStorage.getItem("nawras_user_id") || "";
 
@@ -242,10 +218,11 @@ export default function QuestionsPage() {
       const res = await fetch(`${BACKEND}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include", // ✅ مهم
         body: JSON.stringify({
           user_id,
           question: prompt,
-          session_id: sessionId, // ✅ مهم
+          session_id: sessionId,
           log_history: true,
           source: "questions_page",
         }),
@@ -259,7 +236,6 @@ export default function QuestionsPage() {
 
       const data = await res.json();
 
-      // ✅ استلم session_id وخزّنه
       if (data?.session_id && typeof data.session_id === "string") {
         setSessionId(data.session_id);
         try {
@@ -267,18 +243,12 @@ export default function QuestionsPage() {
         } catch {}
       }
 
-      if (data && typeof data.answer === "string") {
-        return data.answer;
-      }
+      if (typeof data?.answer === "string") return data.answer;
 
-      return (
-        data?.assistant_answer ||
-        data?.reply ||
-        "تم استلام سؤالك، لكن لم تصلني إجابة واضحة من نَوْرَس."
-      );
+      return data?.assistant_answer || data?.reply || "تم استلام سؤالك، لكن لم تصلني إجابة واضحة من نَوْرَس.";
     } catch (err) {
       console.error("Chat API error:", err);
-      return "تعذّر الاتصال بخادم نَوْرَس حاليًا. تأكدي أن الباك-إند يعمل على المنفذ 8000.";
+      return "تعذّر الاتصال بخادم نَوْرَس حاليًا.";
     }
   }
 
@@ -287,14 +257,7 @@ export default function QuestionsPage() {
     const prompt = q.trim();
     if (!prompt || loading) return;
 
-    const userMsg: Msg = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: prompt,
-      ts: Date.now(),
-    };
-
-    // نضيفها على الشاشة فورًا (Optimistic UI)
+    const userMsg: Msg = { id: crypto.randomUUID(), role: "user", content: prompt, ts: Date.now() };
     setMsgs((m) => [...m, userMsg]);
     setHistoryMsgs((h) => [...h, userMsg]);
 
@@ -303,28 +266,20 @@ export default function QuestionsPage() {
 
     const answerText = await askNawras(prompt);
 
-    const answerMsg: Msg = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content: answerText,
-      ts: Date.now(),
-    };
-
+    const answerMsg: Msg = { id: crypto.randomUUID(), role: "assistant", content: answerText, ts: Date.now() };
     setMsgs((m) => [...m, answerMsg]);
     setHistoryMsgs((h) => [...h, answerMsg]);
 
     setLoading(false);
 
-    // ✅ بعد الإرسال، نعمل refresh من DB لضمان التزامن (بدون localStorage)
-    // (اختياري لكن يريحك)
+    // refresh من DB
     try {
       if (userId) {
         const url = sessionId
-          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(
-              userId
-            )}&session_id=${encodeURIComponent(sessionId)}`
+          ? `${BACKEND}/api/history_db?user_id=${encodeURIComponent(userId)}&session_id=${encodeURIComponent(sessionId)}`
           : `${BACKEND}/api/history_db?user_id=${encodeURIComponent(userId)}`;
-        const res = await fetch(url);
+
+        const res = await fetch(url, { credentials: "include" });
         if (res.ok) {
           const data = await res.json();
           const mapped: Msg[] = (data || []).map((x: any) => ({
@@ -346,40 +301,34 @@ export default function QuestionsPage() {
     "ما شروط الانتقال بين الحقول؟",
   ];
 
-  const logout = () => {
+  const logout = async () => {
     try {
+      await fetch(`${BACKEND}/api/logout`, { method: "POST", credentials: "include" }).catch(() => {});
       localStorage.removeItem("nawras_logged_in");
+      localStorage.removeItem(SESSION_ID_KEY);
+      // (اختياري) لا تمسحي nawras_user_id إذا بدك، بس أنا بفضّل تمسحيه عند logout:
+      localStorage.removeItem("nawras_user_id");
     } catch {}
     window.location.href = "/login";
   };
 
   const newChat = () => {
-    // ✅ محادثة جديدة = Session جديدة
     setMsgs([]);
     setQ("");
-
     setSessionId(null);
     try {
       localStorage.removeItem(SESSION_ID_KEY);
     } catch {}
-
-    // نخلي historyMsgs تبقى لعرض “سجل الأسئلة” العام (اختياري)
-    // إذا بدك السايدبار يعرض بس جلسة الحالية امسحيه:
-    // setHistoryMsgs([]);
     listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // 🔴 حذف محلي فقط (حاليًا) — لو بدك حذف من DB لازم endpoint delete
   const deleteHistoryQuestion = (id: string) => {
     setHistoryMsgs((prev) => {
       const idx = prev.findIndex((m) => m.id === id);
       if (idx === -1) return prev;
       const copy = [...prev];
-      if (copy[idx + 1] && copy[idx + 1].role === "assistant") {
-        copy.splice(idx, 2);
-      } else {
-        copy.splice(idx, 1);
-      }
+      if (copy[idx + 1] && copy[idx + 1].role === "assistant") copy.splice(idx, 2);
+      else copy.splice(idx, 1);
       return copy;
     });
 
@@ -387,11 +336,8 @@ export default function QuestionsPage() {
       const idx = prev.findIndex((m) => m.id === id);
       if (idx === -1) return prev;
       const copy = [...prev];
-      if (copy[idx + 1] && copy[idx + 1].role === "assistant") {
-        copy.splice(idx, 2);
-      } else {
-        copy.splice(idx, 1);
-      }
+      if (copy[idx + 1] && copy[idx + 1].role === "assistant") copy.splice(idx, 2);
+      else copy.splice(idx, 1);
       return copy;
     });
   };
@@ -403,7 +349,6 @@ export default function QuestionsPage() {
   return (
     <div dir="rtl" className={containerClass}>
       <div className="flex w-full">
-        {/* ===== العمود ===== */}
         <aside
           className={`w-64 lg:w-72 min-h-screen sticky top-0 shrink-0 flex flex-col shadow-sm ${
             darkMode ? "bg-slate-900/95 border-l border-slate-700" : "bg-white"
@@ -422,14 +367,10 @@ export default function QuestionsPage() {
                 key={card.label}
                 href={card.href}
                 className={`w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-sm md:text-base text-right shadow-[0_2px_8px_rgba(15,23,42,0.06)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.08)] transition-transform hover:-translate-y-0.5 ${
-                  darkMode
-                    ? "bg-slate-800 text-slate-100"
-                    : "bg-white text-sky-900"
+                  darkMode ? "bg-slate-800 text-slate-100" : "bg-white text-sky-900"
                 }`}
               >
-                <div
-                  className={`w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-gradient-to-br ${card.gradient} flex items-center justify-center text-white shadow-md`}
-                >
+                <div className={`w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-gradient-to-br ${card.gradient} flex items-center justify-center text-white shadow-md`}>
                   <card.icon className="w-5 h-5 md:w-6 md:h-6" />
                 </div>
                 <span className="flex-1 font-medium">{card.label}</span>
@@ -437,15 +378,8 @@ export default function QuestionsPage() {
             ))}
           </nav>
 
-          {/* سجل الأسئلة */}
           <div className="px-4 pt-4 pb-6">
-            <div
-              className={`rounded-2xl border p-3 shadow-sm ${
-                darkMode
-                  ? "bg-slate-800 border-slate-700"
-                  : "bg-white/90 border-sky-100"
-              }`}
-            >
+            <div className={`rounded-2xl border p-3 shadow-sm ${darkMode ? "bg-slate-800 border-slate-700" : "bg-white/90 border-sky-100"}`}>
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -453,13 +387,7 @@ export default function QuestionsPage() {
                   className="flex items-center gap-1 text-sm font-semibold text-sky-900"
                 >
                   <span>سجل الأسئلة</span>
-                  <span
-                    className={`inline-block transition-transform text-[11px] ${
-                      openHistory ? "rotate-90" : ""
-                    }`}
-                  >
-                    ▶
-                  </span>
+                  <span className={`inline-block transition-transform text-[11px] ${openHistory ? "rotate-90" : ""}`}>▶</span>
                 </button>
 
                 <button
@@ -498,9 +426,7 @@ export default function QuestionsPage() {
                     ))}
 
                   {historyMsgs.filter((m) => m.role === "user").length === 0 && (
-                    <div className="text-[11px] text-sky-800/70">
-                      لا يوجد أسئلة بعد — ابدأ بمحادثة جديدة ✨
-                    </div>
+                    <div className="text-[11px] text-sky-800/70">لا يوجد أسئلة بعد — ابدأ بمحادثة جديدة ✨</div>
                   )}
                 </div>
               )}
@@ -508,16 +434,13 @@ export default function QuestionsPage() {
           </div>
         </aside>
 
-        {/* ===== المحتوى ===== */}
         <main className="flex-1 px-3 sm:px-6 py-4">
-          {/* هيدر أفقي علوي مع الشعار + البوكسات */}
           <div className="mb-5">
             <div className="rounded-3xl bg-white/90 border border-sky-100 shadow-sm px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="w-full md:w-auto">
                 <NawrasLogoLeft />
               </div>
 
-              {/* شريط */} 
               <div className="flex flex-wrap items-center gap-2 justify-end w-full md:w-auto">
                 <Link
                   href="/calendar"
@@ -527,26 +450,17 @@ export default function QuestionsPage() {
                   <span className="font-semibold">التقويم والمنبّه</span>
                 </Link>
 
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2 rounded-full bg-amber-200 text-amber-900 px-4 py-2 text-sm md:text-base shadow-sm hover:bg-amber-300"
-                >
+                <button type="button" className="inline-flex items-center gap-2 rounded-full bg-amber-200 text-amber-900 px-4 py-2 text-sm md:text-base shadow-sm hover:bg-amber-300">
                   <span className="text-lg">🔔</span>
                   <span className="font-semibold">الإشعارات</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2 rounded-full bg-rose-200 text-rose-900 px-4 py-2 text-sm md:text-base shadow-sm hover:bg-rose-300"
-                >
+                <button type="button" className="inline-flex items-center gap-2 rounded-full bg-rose-200 text-rose-900 px-4 py-2 text-sm md:text-base shadow-sm hover:bg-rose-300">
                   <span className="text-lg">⏰</span>
                   <span className="font-semibold">منبّه الدراسة</span>
                 </button>
 
-                <button
-                  onClick={logout}
-                  className="inline-flex items-center gap-2 rounded-full bg-white text-red-700 border border-red-300 px-4 py-2 text-sm md:text-base font-semibold hover:bg-red-50 shadow-sm"
-                >
+                <button onClick={logout} className="inline-flex items-center gap-2 rounded-full bg-white text-red-700 border border-red-300 px-4 py-2 text-sm md:text-base font-semibold hover:bg-red-50 shadow-sm">
                   <span>تسجيل الخروج</span>
                   <span className="text-lg">⏻</span>
                 </button>
@@ -555,31 +469,19 @@ export default function QuestionsPage() {
           </div>
 
           <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start mt-2">
-            {/* صورة نورس */}
             <div>
               <motion.div
                 animate={{ y: [0, -10, 0] }}
                 transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
                 className="p-3 rounded-3xl bg-white border shadow-sm mx-auto max-w-[300px]"
               >
-                <Image
-                  src="/mascot-onboard.png"
-                  alt="Nawras mascot"
-                  width={300}
-                  height={300}
-                  className="object-contain"
-                  priority
-                />
+                <Image src="/mascot-onboard.png" alt="Nawras mascot" width={300} height={300} className="object-contain" priority />
               </motion.div>
               <p className="text-[11px] text-zinc-500 mt-2 text-center"></p>
             </div>
 
-            {/* الشات */}
             <div>
-              <form
-                onSubmit={onAsk}
-                className="bg-white border rounded-2xl shadow p-2 sm:px-3 sm:py-3 flex items-center gap-2"
-              >
+              <form onSubmit={onAsk} className="bg-white border rounded-2xl shadow p-2 sm:px-3 sm:py-3 flex items-center gap-2">
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -609,29 +511,14 @@ export default function QuestionsPage() {
                 ))}
               </div>
 
-              <div
-                ref={listRef}
-                className="mt-4 space-y-3 max-h-[50vh] overflow-auto pr-1"
-              >
-                {msgs.length === 0 && (
-                  <div className="text-sm text-zinc-500">
-                    اكتب سؤالك وستظهر الإجابة هنا.
-                  </div>
-                )}
+              <div ref={listRef} className="mt-4 space-y-3 max-h-[50vh] overflow-auto pr-1">
+                {msgs.length === 0 && <div className="text-sm text-zinc-500">اكتب سؤالك وستظهر الإجابة هنا.</div>}
 
                 {msgs.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-2xl border p-3 ${
-                      m.role === "user" ? "bg-white" : "bg-sky-50 border-sky-100"
-                    }`}
-                  >
-                    <div className="text-xs text-zinc-500 mb-1">
-                      {m.role === "user" ? "سؤالك" : "نَوْرَس • الإجابة"}
-                    </div>
-                    <div className="whitespace-pre-wrap leading-relaxed">
-                      {m.content}
-                    </div>
+                  <div key={m.id} className={`rounded-2xl border p-3 ${m.role === "user" ? "bg-white" : "bg-sky-50 border-sky-100"}`}>
+                    <div className="text-xs text-zinc-500 mb-1">{m.role === "user" ? "سؤالك" : "نَوْرَس • الإجابة"}</div>
+                    <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
+
                     {m.role === "assistant" && (
                       <motion.div
                         initial={{ opacity: 0 }}
@@ -639,10 +526,7 @@ export default function QuestionsPage() {
                         transition={{ delay: 0.05 }}
                         className="mt-2 text-[11px] text-sky-700 flex items-center gap-1"
                       >
-                        <motion.span
-                          animate={{ y: [0, -2, 0] }}
-                          transition={{ duration: 2, repeat: Infinity }}
-                        >
+                        <motion.span animate={{ y: [0, -2, 0] }} transition={{ duration: 2, repeat: Infinity }}>
                           🐦
                         </motion.span>
                         <span>نَوْرَس معك — بالتوفيق! ✨</span>
@@ -656,7 +540,6 @@ export default function QuestionsPage() {
         </main>
       </div>
 
-      {/* فقاعة تشجيع */}
       {showCheer && (
         <motion.div
           initial={{ y: 10, opacity: 0 }}
@@ -665,13 +548,10 @@ export default function QuestionsPage() {
           className="fixed bottom-24 left-6 z-50 max-w-xs bg-white/95 border border-sky-200 shadow-lg rounded-3xl px-4 py-3 text-sm flex items-center gap-2"
         >
           <span className="text-lg">💬</span>
-          <span className="leading-relaxed text-sky-900">
-            {cheers[cheerIdx]}
-          </span>
+          <span className="leading-relaxed text-sky-900">{cheers[cheerIdx]}</span>
         </motion.div>
       )}
 
-      {/* أيقونة رسالة */}
       <motion.div
         className="fixed bottom-6 left-6 z-40 rounded-full bg-sky-600 text-white p-3 shadow-lg"
         animate={{ scale: [1, 1.08, 1] }}

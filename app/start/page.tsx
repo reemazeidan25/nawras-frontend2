@@ -163,13 +163,16 @@ export default function Start() {
   );
 
   async function finishRegister() {
-    setSubmitLoading(true);
-    setSubmitError(null);
-    setHint(null);
-    function isGmail(email: string) {
-  const e = email.trim().toLowerCase();
-  return e.endsWith("@gmail.com") && /^[^\s@]+@gmail\.com$/.test(e);
-}
+  setSubmitLoading(true);
+  setSubmitError(null);
+  setHint(null);
+
+  // ✅ تحقق Gmail
+  if (!isGmail(data.email)) {
+    setSubmitError("التسجيل متاح فقط باستخدام Gmail (example@gmail.com).");
+    setSubmitLoading(false);
+    return;
+  }
 
 
     try {
