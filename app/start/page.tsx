@@ -423,7 +423,7 @@ export default function Start() {
                       className="w-full rounded-xl border px-3 py-3 text-lg outline-none focus:border-sky-500"
                       value={data.schoolName}
                       onChange={(e) => setData({ ...data, schoolName: e.target.value })}
-                      placeholder="مثال: مدرسة التربية الريادية"
+                      placeholder=" ...مثال: مدرسة"
                     />
                   </div>
 
@@ -454,7 +454,7 @@ export default function Start() {
                     <label className="block text-sm text-zinc-600 mb-1">الاسم الكامل</label>
                     <input className="w-full rounded-xl border px-3 py-3 text-lg outline-none focus:border-sky-500"
                       value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })}
-                      placeholder="مثال: ريما إبراهيم زيدان" required />
+                      placeholder=" الاسم باللغة العربية" required />
                   </div>
 
                   <div>
