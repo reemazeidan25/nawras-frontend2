@@ -7,6 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import { BACKEND } from "@/app/lib/config";
 
+function isGmail(email: string) {
+  const e = email.trim().toLowerCase();
+  return e.endsWith("@gmail.com") && /^[^\s@]+@gmail\.com$/.test(e);
+}
 
 /* -------------------- الأنواع والبيانات -------------------- */
 type Grade = "11" | "12" | "";
@@ -162,6 +166,11 @@ export default function Start() {
     setSubmitLoading(true);
     setSubmitError(null);
     setHint(null);
+    function isGmail(email: string) {
+  const e = email.trim().toLowerCase();
+  return e.endsWith("@gmail.com") && /^[^\s@]+@gmail\.com$/.test(e);
+}
+
 
     try {
       // 1) Register
